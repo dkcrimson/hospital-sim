@@ -10,10 +10,13 @@
 //! [`Hospital::tick`].
 
 use std::cmp::Reverse;
+use std::collections::HashMap;
 
 use sfml::SfResult;
+use sfml::cpp::FBox;
 use sfml::graphics::{
-    Color, Font, RectangleShape, RenderTarget, RenderWindow, Shape, Text, Transformable,
+    Color, Font, RectangleShape, RenderTarget, RenderWindow, Shape, Sprite, Text, Texture,
+    Transformable,
 };
 use sfml::system::Vector2f;
 use sfml::window::{ContextSettings, Event, Key, Style};
@@ -51,6 +54,14 @@ const BLUE: Color = Color::rgb(110, 185, 230);
 /// Open Sans (SIL Open Font License, see assets/OFL.txt).
 static FONT_DATA: &[u8] = include_bytes!("../assets/OpenSans-Regular.ttf");
 
+/// Folder with one picture per doctor, named like `hajra_baird.png`.
+const PICTURE_FOLDER: &str = "assets/doctors";
+/// The pictures are 64x64 and get drawn this many pixels wide inside the doctor rows.
+const PICTURE_SIZE: f32 = 30.0;
+
+/// The doctor pictures, by file name without the extension.
+type Pictures = HashMap<String, FBox<Texture>>;
+
 // ---------------------------------------------------------------------------
 // Small drawing helpers
 // ---------------------------------------------------------------------------
@@ -61,6 +72,29 @@ fn draw_text(window: &mut RenderWindow, font: &Font, string: &str, size: u32, co
     text.set_fill_color(color);
     text.set_position((x, y));
     window.draw(&text);
+}
+
+/// The picture file name for a doctor: "Dr. Hajra Baird" becomes "hajra_baird".
+fn picture_key(doctor_name: &str) -> String {
+    doctor_name.trim_start_matches("Dr. ").to_lowercase().replace(' ', "_")
+}
+
+/// Loads the picture of every doctor that has one. A doctor with no file or an
+/// invalid file gets no picture, so a missing file never stops the window.
+fn load_pictures(hospital: &Hospital) -> Pictures {
+    let mut pictures = Pictures::new();
+    for doctor in hospital.doctors.inorder() {
+        let key = picture_key(&doctor.borrow().to_string());
+        let path = format!("{PICTURE_FOLDER}/{key}.png");
+        match Texture::from_file(&path) {
+            Ok(mut texture) => {
+                texture.set_smooth(true);
+                pictures.insert(key, texture);
+            }
+            Err(_) => eprintln!("no picture loaded for {path}"),
+        }
+    }
+    pictures
 }
 
 /// Draws a filled rectangle.
@@ -202,12 +236,13 @@ fn draw_treatments(window: &mut RenderWindow, font: &Font, hospital: &Hospital) 
     }
 }
 
-/// Right panel: every doctor, with a colored square for free (green), busy (blue), or off shift (gray).
-fn draw_doctors(window: &mut RenderWindow, font: &Font, hospital: &Hospital) {
+/// Right panel: every doctor with their picture. The ring around the picture is green when the
+/// doctor is free, blue when busy, or gray when off shift (the picture is dimmed too).
+fn draw_doctors(window: &mut RenderWindow, font: &Font, hospital: &Hospital, pictures: &Pictures) {
     let x = 2.0 * (MARGIN + PANEL_WIDTH) + MARGIN;
     draw_panel(window, font, x, "Doctors");
 
-    let row_height = 32.0;
+    let row_height = 34.0;
     for (row, doctor) in hospital.doctors.inorder().into_iter().enumerate() {
         let d = doctor.borrow();
         let y = PANEL_TOP + ROWS_TOP + row as f32 * row_height;
@@ -220,8 +255,19 @@ fn draw_doctors(window: &mut RenderWindow, font: &Font, hospital: &Hospital) {
             ("busy", BLUE)
         };
 
-        draw_rect(window, x + 12.0, y + 5.0, 12.0, 12.0, color);
-        draw_text(window, font, &d.to_string(), 16, if status == "off shift" { MUTED } else { TEXT }, x + 34.0, y);
+        // The ring is a slightly bigger square behind the picture.
+        let ring = PICTURE_SIZE + 2.0;
+        draw_rect(window, x + 11.0, y + 1.0, ring, ring, color);
+        if let Some(texture) = pictures.get(&picture_key(&d.to_string())) {
+            let mut sprite = Sprite::with_texture(texture);
+            sprite.set_scale(PICTURE_SIZE / texture.size().x as f32);
+            sprite.set_position((x + 12.0, y + 3.0));
+            if status == "off shift" {
+                sprite.set_color(Color::rgba(255, 255, 255, 110));
+            }
+            window.draw(&sprite);
+        }
+        draw_text(window, font, &d.to_string(), 16, if status == "off shift" { MUTED } else { TEXT }, x + 50.0, y);
         draw_text(window, font, &format!("{:02}-{:02}", d.shift.start, d.shift.end % 24), 13, MUTED, x + 270.0, y + 3.0);
         draw_text(window, font, status, 13, color_for_text(color), x + 330.0, y + 3.0);
     }
@@ -253,6 +299,7 @@ pub fn run(hospital: &mut Hospital) -> SfResult<()> {
         &ContextSettings::default(),
     )?;
     window.set_framerate_limit(30);
+    let pictures = load_pictures(hospital);
 
     while window.is_open() {
         // How many ticks the user asked for this frame.
@@ -281,7 +328,7 @@ pub fn run(hospital: &mut Hospital) -> SfResult<()> {
         draw_header(&mut window, &font, hospital, waiting.len());
         draw_waiting(&mut window, &font, hospital, &waiting);
         draw_treatments(&mut window, &font, hospital);
-        draw_doctors(&mut window, &font, hospital);
+        draw_doctors(&mut window, &font, hospital, &pictures);
         draw_text(
             &mut window,
             &font,
