@@ -115,6 +115,24 @@ by one hour, and Q or ESC closes the window.
 
 The window uses the Open Sans font, under the SIL Open Font License (see `assets/OFL.txt`).
 
+## Doctor Pictures
+
+Every doctor in the panel has a picture, loaded from
+`assets/doctors/` when the window opens. For example, `hajra_baird.png` is
+Dr. Hajra Baird. The ring around the picture shows the status: green for free,
+blue for busy, and gray for off shift. The picture is also dimmed when a doctor
+is off their shift. A doctor with no picture file gets an empty box. 
+The pack has 10 faces, so 5 doctors share a face with another doctor.
+
+Pictures: Anime heads by Niabot and Rainbow Design from
+https://opengameart.org/content/anime-heads, resized to 64x64.
+
+The author wants to be credited as: 
+“Niabot, because wikimedia commons lost his roots” 
+You can find him at: http://de.wikipedia.org/wiki/Benutzer:Niabot
+
+Licensed CC-BY-SA 3.0 (see `assets/doctors/Sources.txt`).
+
 ## UML Class Diagram
 
 ![UML class diagram](docs/uml.png)
@@ -131,4 +149,4 @@ structs, so they are shown as utility boxes.
 | :-------------------------------------------: | :---------------------------------------------------------------------------------------- |
 | [Daniel](https://github.com/dkcrimson)        | Hospital framework, structs, B-Tree, project base (`models.rs`, `btree.rs`, `main.rs`)    |
 | [Alexis](https://github.com/LexisArvay)       | Timekeeping simulation clock, shifts, doctor-patient logic (`models.rs`, `main.rs`)       |
-| [Tim(a)](https://github.com/tpolkovnichenko)  | SFML visual component, UML class diagram (`gui.rs`, `main.rs`)                            |
+| [Tim(a)](https://github.com/tpolkovnichenko)  | SFML visual component, UML class diagram, doctor pictures (`gui.rs`, `main.rs`)           |
