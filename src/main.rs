@@ -1,9 +1,31 @@
+use clap::Parser;
 use models::{Condition, Hospital, Doctor, PersonalInformation, Patient, format_time};
 use std::rc::Rc;
 
 mod btree;
 mod gui;
 mod models;
+
+// Command-line flags, handled by the `clap` crate.
+//
+// We use clap's "derive" way: we only write the struct and clap builds the parser from it.
+// - `--help` / `-h` is made by clap on its own, the text comes from the `///` lines below.
+// - `--version` / `-V` is made by `#[command(version)]`, it reads the version from Cargo.toml.
+// - `--terminal` / `-t` and `--doctors` / `-d` are our own flags. `short` takes the first
+//   letter of the field name and `long` takes the whole name.
+//
+// A `bool` flag is `false` if the user did not type it and `true` if they did.
+#[derive(Parser, Debug)]
+#[command(version, about = "Hospital simulation (DSA Projects 3 & 4)")]
+struct Cli {
+    /// Run in the terminal instead of opening the SFML window
+    #[arg(short, long)]
+    terminal: bool,
+
+    /// Print every doctor with their shift and specialties, then exit
+    #[arg(short, long)]
+    doctors: bool,
+}
 
 /// Helper function to ease the creation of [`Vec<Condition>`].
 fn conditions(conditions: impl Into<Vec<(&'static str, u8)>>) -> Vec<Condition> {
@@ -90,18 +112,72 @@ fn initialize_hospital() -> Hospital {
 }
 
 fn main() {
+    // Read the flags.
+    let cli = Cli::parse();
+
     let mut hospital = initialize_hospital();
+
+    // --doctors: only print the doctors and stop. The simulation is never started.
+    if cli.doctors {
+        print_doctors(&hospital);
+        return;
+    }
 
     // Time 0: the clock reads 06:00 and the first doctors take the first patients.
     hospital.start();
     hospital.print_status();
 
+    // --terminal: skip the window completely and go to the text version.
+    if cli.terminal {
+        run_terminal(&mut hospital);
+        return;
+    }
+
+    // No flag: try the window first.
     match gui::run(&mut hospital) {
         Ok(()) => return,
         Err(error) => eprintln!("Could not open the window ({error}), using the terminal instead."),
     }
 
+    // The window failed so we end up here.
     run_terminal(&mut hospital);
+}
+
+/// Prints every doctor with their shift and the conditions they treat (`--doctors`).
+///
+/// Written with simple loops on purpose, one doctor per line, for example:
+/// `Dr. John Parkinsons | shift 06:00-18:00 | Parkinsons (10), Arthritis (6)`
+fn print_doctors(hospital: &Hospital) {
+    // `inorder()` gives the doctors from the BTree in sorted order.
+    let all_doctors = hospital.doctors.inorder();
+
+    if all_doctors.is_empty() {
+        println!("There are no doctors in the hospital.");
+        return;
+    }
+
+    let mut specialties = String::new();
+    for doctor_ref in all_doctors {
+        let doctor = doctor_ref.borrow();
+
+        // The conditions are in a BinaryHeap, which has no nice order when looped over.
+        // `into_sorted_vec` gives lowest severity first, so below we loop from the back.
+        let sorted = doctor.conditions.clone().into_sorted_vec();
+
+        specialties.clear();
+        for condition in sorted.iter().rev() {
+            // Put ", " between the conditions but not before the first one.
+            if !specialties.is_empty() {
+                specialties.push_str(", ");
+            }
+            // Condition has a Display that looks like "Arthritis (6)".
+            specialties.push_str(&condition.to_string());
+        }
+
+        // {:02} pads the hour to two digits so 6 prints as 06.
+        println!("{} | shift {:02}:00-{:02}:00 | {}",
+            doctor, doctor.shift.start, doctor.shift.end, specialties);
+    }
 }
 
 /// The text version of the sim loop.

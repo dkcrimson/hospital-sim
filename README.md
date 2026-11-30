@@ -34,6 +34,19 @@ execute the following command from the project's root directory:
 make run
 ```
 
+### Command-line flags
+
+| Flag                | Effect                                                              |
+| :-----------------: | :------------------------------------------------------------------ |
+| `-h`, `--help`      | Print the help text and exit                                        |
+| `-V`, `--version`   | Print the version and exit                                          |
+| `-t`, `--terminal`  | Run the text version in the terminal instead of opening the window  |
+| `-d`, `--doctors`   | Print every doctor with their shift and specialties, then exit      |
+
+Flags go after `--` when run through cargo, e.g., `cargo run --release -- --terminal`.
+Alternatively, the program may be executed as `target/release/hospital-sim`,
+with flags passed as normal, e.g., `target/release/hospital-sim --terminal`.
+
 To remove build artifacts,
 execute the following command from the project's root directory:
 ```sh
